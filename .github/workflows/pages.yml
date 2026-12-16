@@ -1,0 +1,56 @@
+name: Deploy to GitHub Pages
+
+# Builds the static export and publishes it at stratoswebdesign.github.io/pxl-konfigurator/.
+# The PXL is an unannounced product: every page carries noindex meta directives, but the
+# address is reachable by anyone who has it. Treat the URL as private.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run typecheck
+
+      - run: npm run build
+        env:
+          GITHUB_PAGES: "true"
+
+      # Jekyll would drop `_next` (all the JavaScript and CSS); public/.nojekyll is copied
+      # into the export by Next, and this is the belt to that brace.
+      - run: touch out/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: out
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
