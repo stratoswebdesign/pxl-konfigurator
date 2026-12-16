@@ -83,7 +83,8 @@ export function WebGLStage() {
       <Canvas
         gl={{
           alpha: true,
-          antialias: quality.tier !== "low",
+          /* Always: on a phone the long edges of the hull and the rails staircase without it (2026-12-16). */
+          antialias: true,
           powerPreference: "high-performance",
           preserveDrawingBuffer: false,
           toneMapping: NeutralToneMapping,

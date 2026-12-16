@@ -114,11 +114,31 @@ export function detectQuality(reducedMotion: boolean): QualityProfile {
   const cores = navigator.hardwareConcurrency ?? 8;
 
   // Phones and low-core machines: the smaller composition, cheaply rendered.
-  if ((coarse && narrow) || cores <= 4) return { tier: "low", ...PROFILES.low };
+  if ((coarse && narrow) || cores <= 4) return sharpened("low");
   // Tablets, and laptops that report a modest core count.
-  if (coarse || cores <= 8) return { tier: "medium", ...PROFILES.medium };
+  if (coarse || cores <= 8) return sharpened("medium");
 
-  return { tier: "high", ...PROFILES.high };
+  return sharpened("high");
+}
+
+/**
+ * 2026-12-16 — THE PIXEL RATIO FOLLOWS THE SCREEN'S SIZE, NOT ONLY ITS TIER. Artúr, on an iPhone: the boat was
+ * "brutál pixeles". The tier caps were set for the Duna site's full-screen water, where a phone was held to 1.2 —
+ * and on a 3× screen that is one rendered pixel to every two and a half shown, with no edge smoothing. A phone
+ * screen holds few pixels, though: what the cap really guards is the canvas's total size. So a tier's cap is a
+ * floor, and a small screen may go up to 2× as long as the canvas stays within what the desktop's high tier
+ * draws (1440 × 900 at 1.6, about 3.3 megapixels). A phone gets 2×; a desktop keeps its own cap.
+ */
+const PIXEL_BUDGET = 1440 * 900 * 1.6 * 1.6;
+const DPR_CEILING = 2;
+
+function sharpened(tier: QualityTier): QualityProfile {
+  const base = PROFILES[tier];
+  const area = Math.max(1, window.innerWidth * window.innerHeight);
+  const fits = Math.sqrt(PIXEL_BUDGET / area);
+  const screen = window.devicePixelRatio || 1;
+  const maxDpr = Math.min(screen, Math.max(base.maxDpr, Math.min(DPR_CEILING, fits)));
+  return { tier, ...base, maxDpr: Math.max(1, maxDpr) };
 }
 
 /**
